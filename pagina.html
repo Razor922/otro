@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Mapa de Empresas de Café - Norte de Santander</title>
+    <!-- Leaflet CSS y JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Font Awesome para iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a2a1a;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        header {
+            background: linear-gradient(135deg, #2c3e2f, #1e2a1f);
+            color: #f5e7d9;
+            padding: 12px 20px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+        header h1 {
+            font-size: 1.3rem;
+            letter-spacing: 1px;
+        }
+        header h1 i {
+            margin-right: 8px;
+            color: #d4a373;
+        }
+        header p {
+            font-size: 0.8rem;
+            opacity: 0.85;
+            margin-top: 4px;
+        }
+        .contenedor {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        #mapa {
+            flex: 3;
+            height: 100%;
+            background: #d4e6d4;
+        }
+        .panel-info {
+            flex: 2;
+            background: linear-gradient(145deg, #fffef7, #fef8ed);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 20px;
+            box-shadow: -3px 0 15px rgba(0,0,0,0.15);
+            border-left: 1px solid #e0d0b8;
+        }
+        .panel-info h2 {
+            color: #3b5c3a;
+            border-bottom: 3px solid #d4a373;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .panel-info h2 i {
+            color: #d4a373;
+            font-size: 1.6rem;
+        }
+        .municipio-actual {
+            background: linear-gradient(135deg, #e8dcc8, #f0e6d6);
+            padding: 15px;
+            border-radius: 16px;
+            margin-bottom: 25px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            border: 1px solid #d4b48c;
+        }
+        .municipio-actual h3 {
+            font-size: 1.6rem;
+            color: #5a3e2b;
+            margin-bottom: 8px;
+        }
+        .municipio-actual h3 i {
+            margin-right: 10px;
+            color: #c0392b;
+        }
+        .total-empresas {
+            font-size: 0.9rem;
+            color: #7a5a3a;
+            background: #fff;
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 30px;
+        }
+        .categoria {
+            margin-bottom: 18px;
+            background: white;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: 1px solid #e8dcc8;
+        }
+        .categoria:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .categoria-header {
+            background: #f7f0e6;
+            padding: 12px 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #e8dcc8;
+        }
+        .categoria-header h4 {
+            color: #5a3e2b;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .categoria-header h4 i {
+            font-size: 1.2rem;
+            width: 28px;
+            color: #c29a6b;
+        }
+        .categoria-count {
+            background: #c29a6b;
+            color: white;
+            border-radius: 30px;
+            padding: 4px 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+        .empresas-lista {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+            background: #fefaf5;
+        }
+        .empresas-lista.abierto {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .empresa-item {
+            padding: 10px 16px;
+            border-bottom: 1px solid #f0e6d6;
+            font-size: 0.8rem;
+        }
+        .empresa-item:last-child {
+            border-bottom: none;
+        }
+        .empresa-matricula {
+            font-family: monospace;
+            background: #e8dcc8;
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            color: #5a3e2b;
+            margin-right: 8px;
+        }
+        .empresa-propietario {
+            color: #2c5a2c;
+            font-weight: 500;
+            display: block;
+            margin-top: 4px;
+        }
+        .empresa-telefono {
+            color: #7a5a3a;
+            font-size: 0.7rem;
+            display: inline-block;
+            margin-left: 8px;
+        }
+        .empresa-telefono i {
+            margin-right: 3px;
+            font-size: 0.65rem;
+        }
+        .no-data {
+            color: #8b6b4d;
+            font-style: italic;
+            padding: 40px 20px;
+            text-align: center;
+            background: #f7f0e6;
+            border-radius: 20px;
+        }
+        footer {
+            background: #1e2a1f;
+            color: #d9c5a7;
+            text-align: center;
+            padding: 6px;
+            font-size: 0.7rem;
+        }
+        @media (max-width: 700px) {
+            .contenedor {
+                flex-direction: column;
+            }
+            #mapa {
+                height: 45%;
+                flex: none;
+            }
+            .panel-info {
+                flex: none;
+                height: 55%;
+            }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1><i class="fas fa-mug-hot"></i> MAPA DE EMPRESAS DE CAFÉ - NORTE DE SANTANDER</h1>
+    <p><i class="fas fa-map-marker-alt"></i> Haz clic en cualquier municipio | Incluye propietario y teléfono</p>
+</header>
+<div class="contenedor">
+    <div id="mapa"></div>
+    <div class="panel-info" id="panelInfo">
+        <h2><i class="fas fa-chart-pie"></i> Resumen por municipio</h2>
+        <div id="contenidoMunicipio">
+            <p class="no-data"><i class="fas fa-coffee"></i> Selecciona un municipio en el mapa para ver cuántas empresas de café hay por cada actividad.</p>
+        </div>
+    </div>
+</div>
+<footer><i class="fas fa-database"></i> Datos cargados | Clic en cada categoría para ver detalles (matrícula, propietario, teléfono)</footer>
+
+<script>
+    // --------------------------------------------------------------
+    // DATOS DE EMPRESAS CON PROPIETARIO Y TELÉFONO
+    // --------------------------------------------------------------
+    const empresas = [
+        { matricula: "10070", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "10071", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "ROJAS GERARDO" },
+        { matricula: "10088", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "10089", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MIRIAM ROZO GONZALEZ", telefono: "3112220488" },
+        { matricula: "10231", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "OSCAR SIMEON CARVAJAL MEDINA", telefono: "3114573284" },
+        { matricula: "10815", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "10816", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES MOGOLLON CARLOS GUILLERMO", telefono: "" },
+        { matricula: "10868", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "10869", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SOTO SOTO CARLOS MAURICIO", telefono: "" },
+        { matricula: "10985", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "10986", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "QUINTANA ESPINEL GUIDO ALEXANDER", telefono: "" },
+        { matricula: "11027", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "11028", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GAMBOA VILLAMIZAR HILDA", telefono: "6075681056" },
+        { matricula: "11056", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "11125", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "11129", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR MOGOLLON ANA MARIA", telefono: "3212427646" },
+        { matricula: "11190", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "11373", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "11374", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "LEAL GAUTA ANA PAOLA", telefono: "3115658050" },
+        { matricula: "11405", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "11406", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CASTELLANOS RODRIGUEZ YENIZ YESMID", telefono: "5682105" },
+        { matricula: "11429", municipio: "PAMPLONITA", ciu: "Otros derivados del cafe", propietario: "", telefono: "" },
+        { matricula: "11430", municipio: "PAMPLONITA", ciu: "Otros derivados del cafe", propietario: "GOMEZ BARBOSA NESTOR", telefono: "" },
+        { matricula: "11496", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "11497", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LIZCANO CONTRERAS CARMEN JOSEFINA", telefono: "5684947" },
+        { matricula: "11550", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS PORTILLA JOSE EDILSON", telefono: "3209744510" },
+        { matricula: "11557", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "11578", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "11579", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HERNANDEZ MOGOLLON MARYORI ALEXANDRA", telefono: "3132397762" },
+        { matricula: "11608", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VERA DE PABON VIRGINIA", telefono: "" },
+        { matricula: "11614", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "11748", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "11749", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FUENTES JAIMES OMAR", telefono: "" },
+        { matricula: "11865", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "11866", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES MORA OSCAR DAVID", telefono: "" },
+        { matricula: "11881", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "11968", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "11969", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANCHEZ FERNANDEZ HUGO MARIA", telefono: "3153723193" },
+        { matricula: "12194", municipio: "TOLEDO", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "12270", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "12271", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SUAREZ LUZ MARINA", telefono: "3132088811" },
+        { matricula: "12338", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "12339", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LUNA CONTRERAS MARIA ANTONIA", telefono: "3144875369" },
+        { matricula: "12575", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "12576", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "OROZCO HERNANDEZ JESUS MARIA", telefono: "3216080234" },
+        { matricula: "12651", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARREÑO MARTHA CELIA", telefono: "3214461128" },
+        { matricula: "12730", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "12775", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "12776", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANCHEZ GALAN CANDY MARCELA", telefono: "" },
+        { matricula: "12799", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "12800", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GUERRERO RIVERA CARLOS ANDRES", telefono: "5686265" },
+        { matricula: "12906", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "12907", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARRILLO CAÑAS FLOR DE MARIA", telefono: "5680858" },
+        { matricula: "13022", municipio: "PAMPLONA", ciu: "Trilla de cafe", propietario: "RIVERA CORREDOR SANDRA CORINA", telefono: "" },
+        { matricula: "13088", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "13089", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GUERRERO ALVAREZ YEIGNY YOHANA", telefono: "" },
+        { matricula: "13119", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "13120", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GARCIA NUÑEZ LUZ MARINA", telefono: "" },
+        { matricula: "13255", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ISIDRO MONTAÑEZ NESTOR", telefono: "5688710" },
+        { matricula: "13500", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DIAZ PEREZ MARGARITA", telefono: "3164548790" },
+        { matricula: "13533", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "13534", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BORCIA RINCON FAYNORIS JUDITH", telefono: "3164333187" },
+        { matricula: "13606", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "13608", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "13609", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "OSORIO RINCON FRANCISCO ANTONIO", telefono: "5684043" },
+        { matricula: "13610", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "13611", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARRASCO DE VILLAMIZAR MERCEDES", telefono: "5682902" },
+        { matricula: "13884", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "13885", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SUESCUN CARMEN ELBA", telefono: "3202432335" },
+        { matricula: "13900", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "13901", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROJAS CABRERA GRACIELA", telefono: "3123059593" },
+        { matricula: "13920", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "13921", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS FUSET SADI ALFONSO", telefono: "3158574788" },
+        { matricula: "14004", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RESTAURANTE PROVIDENCIA LTDA EN LIQUIDACION", telefono: "3123474374" },
+        { matricula: "14005", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14077", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14078", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FLOREZ PORTILLA YOLANDA", telefono: "3228839451" },
+        { matricula: "14089", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14090", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR VILLAMIZAR BELCI", telefono: "3133837546" },
+        { matricula: "14183", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ALVAREZ ROJAS JOSE DEL CARMEN", telefono: "5680017" },
+        { matricula: "14216", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14230", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14231", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SOLER VILLAMIZAR GLORIA LUCIA", telefono: "5688216" },
+        { matricula: "14236", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "SUPERPOLLO PAISA S.A.S.", telefono: "3252222" },
+        { matricula: "14242", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14425", municipio: "TOLEDO", ciu: "Trilla de cafe", propietario: "", telefono: "" },
+        { matricula: "14427", municipio: "TOLEDO", ciu: "Trilla de cafe", propietario: "BOHORQUEZ GAFARO ENRIQUE", telefono: "3124272175" },
+        { matricula: "14524", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RAUL VARGAS BARON", telefono: "3125685408" },
+        { matricula: "14637", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14638", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MARTINEZ APARICIO MARIA BETTY", telefono: "3115038334" },
+        { matricula: "14727", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14887", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14888", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVEZ SANTAFE CENEY", telefono: "3112742706" },
+        { matricula: "1495", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "14985", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RINCON CARRILLO MANUEL ANTONIO", telefono: "5685047" },
+        { matricula: "15100", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15101", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "OSSA REYES MARIA AMPARO", telefono: "3152710179" },
+        { matricula: "15168", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15169", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VERA MOGOLLON CECILIA", telefono: "3203047251" },
+        { matricula: "15175", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15176", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RODRIGUEZ MARTINEZ MARTHA CAROLINA", telefono: "3123808957" },
+        { matricula: "15182", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARADA PEÑA INGRID JOHANNA", telefono: "3138293458" },
+        { matricula: "15299", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "15357", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15358", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LIZCANO CAPACHO ISABELINA", telefono: "3114746732" },
+        { matricula: "15363", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15364", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DE LA OSSA PEREZ JOSE JULIAN", telefono: "3003664551" },
+        { matricula: "15388", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15389", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ARENAS MARIA EUGENIA", telefono: "3112615076" },
+        { matricula: "15456", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "15457", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "CONTRERAS BECERRA LUZ MARY", telefono: "3124571979" },
+        { matricula: "15550", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15581", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15582", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VERA DE CASTELLANOS AGRIPINA", telefono: "5678318" },
+        { matricula: "15583", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15584", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RIVERA GARCIA SABINA", telefono: "" },
+        { matricula: "15607", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LOPEZ MOJICA LUIS MANUEL", telefono: "3164945125" },
+        { matricula: "15716", municipio: "TOLEDO", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "15717", municipio: "LABATECA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "ORDOÑEZ RIVERA ALEJANDRO", telefono: "3227655731" },
+        { matricula: "15848", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VERA PARRA LUZ DARY", telefono: "3227027723" },
+        { matricula: "15899", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "YENNY TATIANA GONZALEZ VILLAMIZAR", telefono: "3042908849" },
+        { matricula: "15930", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "15931", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GOMEZ VILLAMIZAR BLANCA NYDIAN", telefono: "3105592849" },
+        { matricula: "15984", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MENDOZA JAIMES MARIA AURORA", telefono: "3212389473" },
+        { matricula: "16034", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16071", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16072", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MIRANDA JAIMES JULIA ESPERANZA", telefono: "3138171251" },
+        { matricula: "16082", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "OLGA LYDIA DE LA GARZA GARCIA", telefono: "3144351146" },
+        { matricula: "16141", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BECERRA RIVERA MALENE", telefono: "3204161925" },
+        { matricula: "16241", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16282", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16283", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DELGADO MONTAÑEZ CARMEN LUPE", telefono: "3143314476" },
+        { matricula: "16284", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16285", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SUA HERNANDEZ DIEGO ALEXANDER", telefono: "3176988546" },
+        { matricula: "16361", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16362", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HURTADO ESCOBAR CAROLINA", telefono: "3158459034" },
+        { matricula: "16413", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16567", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16568", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DIAZ RAMON ALVARO", telefono: "3132941205" },
+        { matricula: "16618", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16619", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GOMEZ QUINTERO AZUCENA", telefono: "5689816" },
+        { matricula: "16630", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16631", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BAUTISTA BAUTISTA FLOR DE MARIA", telefono: "3206856659" },
+        { matricula: "16791", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16792", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BEDOYA SANDOVAL FABIO ANDRES", telefono: "3174006268" },
+        { matricula: "16859", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16860", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BAYONA LANDAZABAL JUANA PAULA", telefono: "3214613583" },
+        { matricula: "16887", municipio: "CUCUTILLA", ciu: "Trilla de cafe", propietario: "", telefono: "" },
+        { matricula: "16888", municipio: "CUCUTILLA", ciu: "Trilla de cafe", propietario: "GELVES BERBESI WILSON JENRY", telefono: "3226485152" },
+        { matricula: "16973", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "16974", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR CARVAJAL ORLANDO", telefono: "3206577768" },
+        { matricula: "17141", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17153", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17154", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ALONSO GARCIA JAMES ALEXANDER", telefono: "3125193236" },
+        { matricula: "17178", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17179", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ANTOLINEZ RICO PAOLA ANTONIA", telefono: "3165005898" },
+        { matricula: "17218", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17219", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SUAREZ CONTRERAS JOSE DARIO", telefono: "3133400269" },
+        { matricula: "17269", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "17275", municipio: "BOCHALEMA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "17284", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17285", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORA MORA MIGUEL ANDRES", telefono: "3114609651" },
+        { matricula: "17341", municipio: "CUCUTILLA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17353", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "NANCY PAEZ ORTEGA", telefono: "5682571" },
+        { matricula: "17477", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17478", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CACUA LIZCANO LUZ DARY", telefono: "" },
+        { matricula: "17535", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17536", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "NAVIA HERNANDEZ ALBA CECILIA", telefono: "" },
+        { matricula: "17544", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17546", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MIZAR ESTRADA JACKELINE ELIET", telefono: "3002434849" },
+        { matricula: "17634", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17635", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FLOREZ CARRILLO JUDIT EMILSEN", telefono: "3143679159" },
+        { matricula: "17653", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ANTOLINEZ RAMIREZ JORGE", telefono: "3114758884" },
+        { matricula: "17737", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17738", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MEDINA VERA LUZ MIREYA", telefono: "3185877699" },
+        { matricula: "17774", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17775", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARADA DURAN RUTH ALEIDA", telefono: "3125807281" },
+        { matricula: "17904", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "17922", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18026", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "DISTRIBUIDORA LA ANDALUZA S.A.S", telefono: "6075682742" },
+        { matricula: "18035", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18036", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GUSTAVO ADOLFO ZABALETA PAYARES", telefono: "3132202113" },
+        { matricula: "18081", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18082", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PABON PABON JORGE HUMBERTO", telefono: "3172155419" },
+        { matricula: "18220", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18228", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SAENZ HOLGUIN LUIS ENRIQUE", telefono: "3176844108" },
+        { matricula: "18236", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18237", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DIAZ DIAZ HENRY ARMANDO", telefono: "3204840165" },
+        { matricula: "18259", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18296", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MARTINEZ PARRA NELSON HOMERO", telefono: "3112036367" },
+        { matricula: "18385", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18386", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS PARADA OMAIRA", telefono: "3142770020" },
+        { matricula: "1839", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18415", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MANRIQUE CARRILLO JANVER OSWALDO", telefono: "3133094192" },
+        { matricula: "18492", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18510", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18511", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TOLOZA GRANADOS YENY ELIZABETH", telefono: "3163098187" },
+        { matricula: "18517", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18518", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RUIZ ARRIETA JAIRO MANUEL", telefono: "3105397920" },
+        { matricula: "18584", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18585", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DUARTE MORA LAUDICE", telefono: "3126141508" },
+        { matricula: "18672", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18677", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "18678", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "DIAZ TORRES CARLOS JULIO", telefono: "3112545440" },
+        { matricula: "18833", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18834", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CLAUDIA PATRICIA ORTIZ CASELLES", telefono: "975680214" },
+        { matricula: "18910", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "18911", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SUSANA MENDOZA ACEVEDO", telefono: "3203266745" },
+        { matricula: "19061", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19062", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVES FERRER MARIA SOCORRO", telefono: "3204540886" },
+        { matricula: "19096", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19097", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LIZCANO RIVERA JOSE RAFAEL", telefono: "3212768911" },
+        { matricula: "19110", municipio: "TOLEDO", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "19134", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19135", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FLOREZ JAIMES ROSA JULIA", telefono: "3114041267" },
+        { matricula: "19136", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19137", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RUEDA MARIN JAQUELINE", telefono: "3123934488" },
+        { matricula: "19181", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19182", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BONETT SARABIA OSCAR EDUARDO", telefono: "3227099789" },
+        { matricula: "19186", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19187", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ARDILA CONTRERAS OSCAR", telefono: "3112887349" },
+        { matricula: "19266", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VEGA HUGO FERNEL", telefono: "3164991892" },
+        { matricula: "19351", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19352", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ORDUÑA SOLER RAFAEL", telefono: "" },
+        { matricula: "19464", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19495", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RUIZ BAUTISTA EDINSON GABRIEL", telefono: "3107801022" },
+        { matricula: "19503", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19504", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PORTILLA PEREZ ZORAIDA", telefono: "3163500812" },
+        { matricula: "19513", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19514", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LEON ROA JUAN DE JESUS", telefono: "3143411177" },
+        { matricula: "19519", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19562", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "19572", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "19675", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19676", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DUQUE GALARRAGA LUIS EDUARDO", telefono: "3043818959" },
+        { matricula: "19681", municipio: "CUCUTILLA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19682", municipio: "CUCUTILLA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ASTRID OSNELDA PARADA SEPULVEDA", telefono: "3144872943" },
+        { matricula: "19706", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ISIDRO MONTAÑEZ RAMON EDUARDO", telefono: "3144804098" },
+        { matricula: "19734", municipio: "PAMPLONITA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "19751", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19752", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CABALLERO OMAÑA OMAR", telefono: "3112144820" },
+        { matricula: "19772", municipio: "TOLEDO", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "19773", municipio: "TOLEDO", ciu: "Comercio al por mayor de productos alimenticios", propietario: "MORENO CACERES ELKIN OMAR", telefono: "3124874600" },
+        { matricula: "19778", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19779", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DIAZ ACONCHA TOMASA", telefono: "3224584722" },
+        { matricula: "19809", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19844", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19845", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LARA VELASCO MARIA IGNACIA", telefono: "" },
+        { matricula: "19918", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19919", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEÑALOSA TORRES JUAN GABRIEL", telefono: "5684034" },
+        { matricula: "19950", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "19951", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GARCIA SUAREZ ROSMIRA", telefono: "3143867595" },
+        { matricula: "20009", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20010", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ESTRADA MIREYA", telefono: "3143719416" },
+        { matricula: "20029", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20033", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "20052", municipio: "PAMPLONITA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "20053", municipio: "PAMPLONITA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "SUESCUN FLOREZ JAVIER ALEXANDER", telefono: "" },
+        { matricula: "20124", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20125", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR SALAMANCA ALBA YOLANDA", telefono: "3108504547" },
+        { matricula: "20172", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20221", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20222", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GEGEN VILLAMIZAR MAYID LORENA", telefono: "3122726940" },
+        { matricula: "20240", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20289", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RODRIGUEZ ARENAS JUAN CAMILO", telefono: "3124400217" },
+        { matricula: "20410", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20411", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR DE GOMEZ ROSA NIEVES", telefono: "3108570465" },
+        { matricula: "20574", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20575", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ORTIZ JAIME", telefono: "3138943643" },
+        { matricula: "20578", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20579", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CAPACHO ANTELIZ MARIA ANTONIA", telefono: "3142844600" },
+        { matricula: "20623", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20672", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "20673", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "MORENO CAPACHO SANDRA MILENA", telefono: "3132635398" },
+        { matricula: "20704", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20705", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GUIZA CARDENAS CARLOS ARTURO", telefono: "3124358721" },
+        { matricula: "20709", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20800", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FLOREZ GRANADOS MARIA TERESA", telefono: "3115921078" },
+        { matricula: "20826", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20827", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TRUJILLO GOMEZ MARTHA MERCEDES", telefono: "3134520200" },
+        { matricula: "20852", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20853", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LIZCANO RINCON MARIA EUGENIA", telefono: "3224253347" },
+        { matricula: "20934", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ACEVEDO BARRERA YASIRIS YASMIN", telefono: "3045941945" },
+        { matricula: "20955", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "20970", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "20971", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SILVA PORTILLA ROBERTO", telefono: "3142202160" },
+        { matricula: "21030", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21031", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MOGOLLON SALCEDO CLAUDIA YAZMIN", telefono: "3202882014" },
+        { matricula: "21192", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21195", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21196", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ORTIZ GRANADOS MARIA CRISTINA", telefono: "3132465451" },
+        { matricula: "21216", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21249", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21250", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES OCHOA JORGE NEFTALI", telefono: "3213330141" },
+        { matricula: "21285", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21286", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVEZ GARCIA LAURY FRANCEY", telefono: "3143630926" },
+        { matricula: "21289", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21290", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CRUZ MANTILLA GONZALO ANDRES", telefono: "3146335548" },
+        { matricula: "21315", municipio: "TOLEDO", ciu: "Trilla de cafe", propietario: "GAMBOA VELASCO VICTOR ARMANDO", telefono: "3114793778" },
+        { matricula: "21321", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21322", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DUQUE JULIO JULIA ESTHER", telefono: "3017130636" },
+        { matricula: "21327", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "YAÑEZ SILVA MARIO ALONSO", telefono: "3166215382" },
+        { matricula: "21409", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21440", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21462", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21463", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARADA NIXON ENRIQUE", telefono: "3188894983" },
+        { matricula: "21507", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21508", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RIOS SALCEDO MABEL DEL SOCORRO", telefono: "975688030" },
+        { matricula: "21630", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21631", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GARCIA GARCIA FRANCISCO JAVIER", telefono: "3132520726" },
+        { matricula: "21650", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21651", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVEZ SUAREZ DIANA ALEXANDRA", telefono: "3166714431" },
+        { matricula: "21668", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RODRIGUEZ CARRILLO JORGE", telefono: "3125576023" },
+        { matricula: "21671", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21672", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MARIN TORRES EDISON GERARDO", telefono: "6075683038" },
+        { matricula: "21684", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21685", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CAPACHO SIERRA BLANCA ZORAIDA", telefono: "5680451" },
+        { matricula: "21687", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21725", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21726", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RIVERA ORDOÑEZ YEISON MANUEL", telefono: "3209240281" },
+        { matricula: "21760", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21761", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PINEDA FUENTES SHARON DANIELA", telefono: "3154034847" },
+        { matricula: "21840", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "21889", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21890", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CINES Y RESTAURANTES DE COLOMBIA S.A.S.", telefono: "3138008175" },
+        { matricula: "21891", municipio: "PAMPLONA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "21916", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21929", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "21930", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RAMON SALCEDO RUBHIEL FERNANDO", telefono: "3143648900" },
+        { matricula: "22006", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22030", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22031", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ARAGON ORTIZ BERNELYS", telefono: "3133516675" },
+        { matricula: "22055", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22056", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TARAZONA FERNANDEZ VIANNEY ROCIO", telefono: "3142403550" },
+        { matricula: "22080", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22131", municipio: "LABATECA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "22132", municipio: "LABATECA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "PARADA ORTEGA EDDY LISBETH", telefono: "3214727720" },
+        { matricula: "22137", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GRUPO IRUÑA S.A.S.", telefono: "3175176358" },
+        { matricula: "22140", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22149", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "22196", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22197", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS SEPULVEDA JUAN ANDRES", telefono: "3103261708" },
+        { matricula: "22198", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22199", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "OJEDA LEAL GUILLERMO ANTONIO", telefono: "3153786712" },
+        { matricula: "22231", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22232", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR DE MONTERREY EVANGELINA", telefono: "3124818337" },
+        { matricula: "22240", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MANTILLA GELVEZ SONIA PATRICIA", telefono: "3223312120" },
+        { matricula: "22266", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22267", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROJAS TOLOZA RICARDO ANTONIO", telefono: "3167037496" },
+        { matricula: "22268", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22269", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BOLAÑO VANEGAS ELIANA LORAINE", telefono: "3126072580" },
+        { matricula: "22274", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22287", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TOBARIA SAAVEDRA DIANA CAROLINA", telefono: "3153786712" },
+        { matricula: "22307", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22308", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TANIA JUANITA GUIANEYA VILLAMIZAR SOLANO", telefono: "3209127705" },
+        { matricula: "22343", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22344", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RIVERA GARCIA SABINA", telefono: "3106691366" },
+        { matricula: "22370", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22371", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VITOLA GUZMAN JHON JADER", telefono: "3209062161" },
+        { matricula: "22372", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22373", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MOLANO RAMIREZ JHENNY CAROLINA", telefono: "3112959752" },
+        { matricula: "22376", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22377", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SUAREZ CAÑAS GLORIA MARLENY", telefono: "3217201634" },
+        { matricula: "22387", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22418", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "JOHANDRY STALIN OSORIO ROMERO", telefono: "3177538447" },
+        { matricula: "22472", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22473", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MIRANDA CADAVID VICTORIA ELISA", telefono: "3203201124" },
+        { matricula: "22560", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22561", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROMERO BALAGUERA JENNY KATHERINE", telefono: "3185628423" },
+        { matricula: "22592", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22593", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CABRERA SOTO CARLOS ALBERTO", telefono: "5689872" },
+        { matricula: "22632", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22633", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEÑALOZA GOMEZ EDNA CAROLINA", telefono: "3162266331" },
+        { matricula: "22639", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "ALVAREZ AVENDAÑO CARLOS ANDRES", telefono: "3115766969" },
+        { matricula: "22647", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22648", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MERCADO RIOS MARIA TERESA", telefono: "3114539157" },
+        { matricula: "22657", municipio: "BOCHALEMA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "22668", municipio: "BOCHALEMA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "SUPERMERCADO AZUR S.A.S. EN LIQUIDACION", telefono: "5953799" },
+        { matricula: "22699", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "22700", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "MARTHA LIGIA RANGEL FERRER", telefono: "3105645138" },
+        { matricula: "22840", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22841", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEDRAZA PARRA MARTHA CECILIA", telefono: "3102825912" },
+        { matricula: "22869", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "22870", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "BERMUDEZ MONROY LUISA FERNANDA", telefono: "3186983611" },
+        { matricula: "22890", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "22892", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22893", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HERNANDEZ PACHECO ELISEO", telefono: "3112713063" },
+        { matricula: "22894", municipio: "CUCUTILLA", ciu: "Cultivo de cafe", propietario: "ROBLES URIBE DIEGO RICARDO", telefono: "5950376" },
+        { matricula: "22895", municipio: "BOCHALEMA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "22896", municipio: "BOCHALEMA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GIL ARISMENDY YAMID HERNANDO", telefono: "3212727719" },
+        { matricula: "22929", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22930", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MERCHAN LAZZO LUBAR PATRICIA", telefono: "3142679089" },
+        { matricula: "22975", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22976", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "NO ASIGNADO", telefono: "3214883699" },
+        { matricula: "22977", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "22978", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROMERO RODRIGUEZ ROSEMBERG", telefono: "3214883699" },
+        { matricula: "23135", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23136", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES CAÑAS SANDRA CELINA", telefono: "975685841" },
+        { matricula: "23143", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23144", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CAPACHO CABEZA LICETH YESENIA", telefono: "3112120021" },
+        { matricula: "23175", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23178", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23179", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEÑA HERNANDEZ BLANCA NIEVE", telefono: "3133158232" },
+        { matricula: "23222", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23223", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LOPEZ LEAL MARIO RICARDO", telefono: "3173707304" },
+        { matricula: "23226", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23227", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LEAL BECERRA BLANCA FLOR", telefono: "3102384136" },
+        { matricula: "23278", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "23324", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23325", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GAMBOA MOLINA JEAN CARLOS", telefono: "3143149319" },
+        { matricula: "23387", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "23394", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23395", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SOLER VILLAMIZAR GLORIA LUCIA", telefono: "3184938181" },
+        { matricula: "23398", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23399", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LIBIA ALEXANDRA MEAURY RIOS", telefono: "3164157261" },
+        { matricula: "23417", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23418", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARRASCAL CARRASCAL CESAR FERNANDO", telefono: "3215703897" },
+        { matricula: "23424", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23425", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PINZON LARA JUAN GUILLERMO", telefono: "" },
+        { matricula: "23461", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23462", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "NORATO HINCAPIE ALBEIRO", telefono: "5687170" },
+        { matricula: "23502", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23503", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JUAN DIEGO PEÑA MANTILLA", telefono: "3102827708" },
+        { matricula: "23685", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23686", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARREÑO JAIMES LUZ STELLA", telefono: "3002608116" },
+        { matricula: "23858", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23859", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ADRIANA KATHERINNE PEÑA BUITRAGO", telefono: "3166545353" },
+        { matricula: "23902", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23903", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORA MORA JAIZA ANDREINA", telefono: "3166134772" },
+        { matricula: "23918", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23919", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ABREU NAVARRO OLGA MARIA", telefono: "3105094618" },
+        { matricula: "23920", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "23921", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FLOREZ RANGEL WILLIAM", telefono: "3233262259" },
+        { matricula: "23936", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MAYORCA ZUÑIGA FREDDY MANUEL", telefono: "3118987616" },
+        { matricula: "24038", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24039", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ANTELIZ ANTELIZ MARTA ESPERANZA", telefono: "3105727686" },
+        { matricula: "24079", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24080", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVEZ GELVEZ DANNY PAOLA", telefono: "3212498619" },
+        { matricula: "24098", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24099", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "NUNCIRA CARREÑO CINDY PAOLA", telefono: "3209162542" },
+        { matricula: "24106", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24107", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "QUINTERO QUINTERO DAIRO", telefono: "3228569567" },
+        { matricula: "24120", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24121", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "NURYMAR MEDINA CAPACHO", telefono: "3185619179" },
+        { matricula: "24124", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24125", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEÑALOZA DELGADO JHAN ELER", telefono: "3164983522" },
+        { matricula: "24205", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24206", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LATORRE LEAL SHIRLEY", telefono: "3209885720" },
+        { matricula: "24209", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24210", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "KAREN LIZETH PRADO VALDEZ", telefono: "3134923526" },
+        { matricula: "24271", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24305", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24396", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24478", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24479", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CHACON TORRES LEIDY LILIANA", telefono: "3144576454" },
+        { matricula: "24480", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24481", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROMERO RODRIGUEZ ROSEMBERG", telefono: "3214883699" },
+        { matricula: "24482", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24483", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVEZ MORA BLANCA ASTRID", telefono: "3203130471" },
+        { matricula: "24509", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24510", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24511", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RAMIREZ BRAUSIN ZENHIA LIUAMILA", telefono: "3117589282" },
+        { matricula: "24533", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HERNANDEZ PAUL SNAIDER", telefono: "3125151175" },
+        { matricula: "24544", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24549", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24550", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LEAL ORTIZ MARIA DEL PILAR", telefono: "3222500919" },
+        { matricula: "24568", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24569", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROJAS COMBITA ALEXANDER", telefono: "3143141486" },
+        { matricula: "24572", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24573", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MUÑOZ PEÑA MARIA ESPERANZA", telefono: "3208406318" },
+        { matricula: "24578", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "NATALIA ISABEL SALAZAR AVILA", telefono: "3006603522" },
+        { matricula: "24675", municipio: "PAMPLONA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "24831", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24832", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CELIS CASTELLANOS DANIA DEL MAR", telefono: "3202824784" },
+        { matricula: "24856", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "24858", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VERDES CAFE SERVICIOS ESPECIALES DE ALIMENTACION S.A.S.", telefono: "3219884227" },
+        { matricula: "24970", municipio: "CHITAGA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GUSTAVO ORTIZ SUAREZ", telefono: "3104875779" },
+        { matricula: "25016", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25042", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25208", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25209", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ORTIZ CASELLES JORGE EDUARDO", telefono: "3002320380" },
+        { matricula: "25238", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "COMERCIALIZADORA DULCON S.A.S", telefono: "3006721193" },
+        { matricula: "25239", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "COMERCIALIZADORA DULCON S.A.S", telefono: "3006721193" },
+        { matricula: "25252", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25253", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CASANOVA JACOME JAIRO", telefono: "3102416802" },
+        { matricula: "25264", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25272", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25273", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LOZADA OVIEDO MARIA EUGENIA", telefono: "3118653770" },
+        { matricula: "25278", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25279", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MARY ARIAS", telefono: "3143935506" },
+        { matricula: "25295", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25296", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEREIRA DE VELASCO MAXIM YADIRA", telefono: "3214419327" },
+        { matricula: "25327", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25328", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANCHEZ ROMERO OMAR", telefono: "3186077416" },
+        { matricula: "25349", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25350", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GOMEZ DE CONTRERAS CARMEN VICTORIA", telefono: "3126049341" },
+        { matricula: "25376", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25377", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GOMEZ TOLOZA ANGELICA MARIA", telefono: "3123562856" },
+        { matricula: "25378", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25379", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VEGA DAZA SANDRA MILENA", telefono: "3114954525" },
+        { matricula: "25407", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LOPEZ LEAL MARIO RICARDO", telefono: "3173707304" },
+        { matricula: "25447", municipio: "TOLEDO", ciu: "Cultivo de cafe", propietario: "VILLAMIZAR CARRILLO MANUEL JOSE", telefono: "3102958379" },
+        { matricula: "25469", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SONIA LUZ GAMBOA PABON", telefono: "3102494884" },
+        { matricula: "25473", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25474", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MENDOZA BECERRA SEBASTIAN", telefono: "3103499946" },
+        { matricula: "25475", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25476", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RAMON FUENTES ZOILA FABIOLA", telefono: "3123154936" },
+        { matricula: "25532", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES LUNA JAVIER ENRIQUE", telefono: "3174272386" },
+        { matricula: "25565", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25566", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANDOVAL MEJIA NELSON", telefono: "3132946551" },
+        { matricula: "25583", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25584", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARRILLO DIAZ CAROL MICHELE", telefono: "3209384160" },
+        { matricula: "25591", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25592", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LEAL GAFARO LEIDY TERESA", telefono: "3209714892" },
+        { matricula: "25606", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25616", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25617", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SUAREZ MANTILLA ANNIE LILIAN", telefono: "3228399291" },
+        { matricula: "25865", municipio: "PAMPLONITA", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "25866", municipio: "PAMPLONITA", ciu: "Cultivo de cafe", propietario: "GARCIA ANTOLINEZ MIGUEL ANGEL", telefono: "3106733166" },
+        { matricula: "25881", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25882", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PULIDO ANTELIZ INGRE MABEL", telefono: "3176998531" },
+        { matricula: "25883", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25884", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FLOREZ LAGUADO JAMES OMAR", telefono: "3156139645" },
+        { matricula: "25896", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25897", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MOGOLLON RODRIGUEZ JUNIOR ALEXI", telefono: "3233164184" },
+        { matricula: "25968", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25969", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLABONA MENESES OMAR", telefono: "3143148790" },
+        { matricula: "25986", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25987", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS ANAYA YUDITH", telefono: "3132582962" },
+        { matricula: "25992", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "25993", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MOGOLLON VERA GLADYS", telefono: "3173722029" },
+        { matricula: "26031", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26032", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GRANADOS CORONADO ALEXARY ALEJANDRA", telefono: "3118945260" },
+        { matricula: "26077", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26078", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ANGEL OCTAVIO ACOSTA GARRIDO", telefono: "3227547145" },
+        { matricula: "26091", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26092", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CAÑAS MANTILLA FLOR MARIA", telefono: "3225936357" },
+        { matricula: "26116", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26117", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVEZ PARADA ISBELIA", telefono: "3222290239" },
+        { matricula: "26120", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26121", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR PORTILLA EDIGSON ARMANDO", telefono: "3227018466" },
+        { matricula: "26162", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26163", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BAUTISTA BAUTISTA LUZ MARINA", telefono: "3148117860" },
+        { matricula: "26172", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26173", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GEORGINA VILLAMIZAR ARIAS", telefono: "3124449305" },
+        { matricula: "26174", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26175", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DIAZ RAMON MARILUZ", telefono: "3142199113" },
+        { matricula: "26222", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26223", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BERENICE JAIMES SANCHEZ", telefono: "3203397540" },
+        { matricula: "26238", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "COMERCIALIZADORA DULCON S.A.S", telefono: "3006721193" },
+        { matricula: "26268", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26286", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "26363", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26364", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CASTELLANOS SUAREZ LUZ MARINA", telefono: "3204649409" },
+        { matricula: "26378", municipio: "CUCUTILLA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26379", municipio: "CUCUTILLA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RINCON LIZARAZO JAIRO ANDRES", telefono: "3102586652" },
+        { matricula: "26410", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26411", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DELFINA DELGADO VERA", telefono: "3112629581" },
+        { matricula: "26433", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26434", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ACEVEDO ROJAS WILMAR EDWART", telefono: "3208565979" },
+        { matricula: "26437", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26438", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VERA CASTELLANOS NANCY BEATRIZ", telefono: "3203028643" },
+        { matricula: "26485", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26486", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RICO LUNA ROSA HELENA", telefono: "3233628077" },
+        { matricula: "26487", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26488", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROSALBA LEAL PEÑA", telefono: "3105629662" },
+        { matricula: "26510", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26511", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LEAL GAFARO LEIDY TERESA", telefono: "3209714892" },
+        { matricula: "26527", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26528", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MELENDEZ GALEANO MARTHA LUCIA", telefono: "3107855441" },
+        { matricula: "26559", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26560", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FUENTES ARAQUE MARYORI", telefono: "3178863990" },
+        { matricula: "26596", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26597", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LINDA VIVIANA SARMIENTO VILLAMIZAR", telefono: "3178258120" },
+        { matricula: "26609", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26610", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR BASTOS ZORAIDA", telefono: "3125851058" },
+        { matricula: "26613", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26614", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GALLEGOS HERRERA S.A.S. ZESE EN LIQUIDACION", telefono: "3107613706" },
+        { matricula: "26622", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26623", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROMERO MONSALVE OMAIRA", telefono: "3132013421" },
+        { matricula: "26652", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GRUPO EMPRESARIAL LA SEPTIMA S.A.S.", telefono: "3006721193" },
+        { matricula: "26653", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "26659", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26660", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEÑA CRUZ PIEDAD SAMARY", telefono: "3204570757" },
+        { matricula: "26678", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26679", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONDE GRANADOS SOFIA", telefono: "3116530075" },
+        { matricula: "26689", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26690", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ALVARO JAVIER CALDERON BATECA", telefono: "3115800903" },
+        { matricula: "26785", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26786", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "EDGAR CARRERO CORREA", telefono: "3202573558" },
+        { matricula: "26807", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26808", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEINADO MEJIA MILLER", telefono: "3115116898" },
+        { matricula: "26826", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26827", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "QUINTERO LOZADA JAIBER ADNER", telefono: "3134520496" },
+        { matricula: "26888", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26889", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PABLO DE LA CRUZ BURGOS", telefono: "3004005124" },
+        { matricula: "26927", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26928", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "YEIXON ALEXANDER GARCIA VELANDIA", telefono: "3127057068" },
+        { matricula: "26977", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "26978", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORENO VILLAMIZAR MIGUEL ANGEL", telefono: "3102317613" },
+        { matricula: "27000", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27001", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DIANA ANDREA MENDEZ", telefono: "3148756482" },
+        { matricula: "27144", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GRUPO EMPRESARIAL LA SEPTIMA S.A.S", telefono: "" },
+        { matricula: "27151", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27152", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BAYONA LANDAZABAL JUANA PAULA", telefono: "3133878607" },
+        { matricula: "27170", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27171", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAVIER ENRIQUE JAIMES LUNA", telefono: "3174272386" },
+        { matricula: "27210", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27211", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HERNANDEZ VERA JAIRO ANDRES", telefono: "3002651650" },
+        { matricula: "27233", municipio: "CHITAGA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "27280", municipio: "BOCHALEMA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "27292", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27293", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GARCIA EUGENIO HILDA VANESSA", telefono: "3134100062" },
+        { matricula: "27331", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27332", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LEON VARGAS RODOLFO", telefono: "3208435157" },
+        { matricula: "27439", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27440", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VALENCIA MATHEUS MARIA GABRIELA", telefono: "3209898610" },
+        { matricula: "27653", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27654", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VIVIANA VARGAS QUINTERO", telefono: "3156239827" },
+        { matricula: "27665", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "27666", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "RODRIGUEZ PEREZ YANETH", telefono: "3115697047" },
+        { matricula: "27709", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27710", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PORTILLA SUAREZ DIANA", telefono: "3112065558" },
+        { matricula: "27722", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27723", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARRILLO GONZALEZ CARMEN CELINA", telefono: "3186920180" },
+        { matricula: "27725", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27726", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GARCIA MONSALVE LEONARDO", telefono: "3104842672" },
+        { matricula: "27734", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27735", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEÑA PEÑA HECTOR ALEXANDER", telefono: "3506725102" },
+        { matricula: "27792", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27793", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RAUL BALLESTEROS CASTELLANOS", telefono: "3183825925" },
+        { matricula: "27818", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27819", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GRUPO EMPRESARIAL HIERBABUENA S.A.S.", telefono: "3108094502" },
+        { matricula: "27840", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27841", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROJAS RINCON KAREN JULIE", telefono: "3207090924" },
+        { matricula: "27878", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27887", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27888", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR CORDERO ROSMY YOLIMA", telefono: "3103977347" },
+        { matricula: "27910", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27911", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ANA PATRICIA MONSALVE CHAPETA", telefono: "3228023122" },
+        { matricula: "27920", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27921", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TORIBIO RAMON CANELON MARCHAN", telefono: "3222270158" },
+        { matricula: "27956", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "27981", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "27982", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MOGOLLON GONZALEZ ABELINO", telefono: "3208241653" },
+        { matricula: "28007", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28008", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BASTO RAMIREZ JOSE ARMANDO", telefono: "3123254021" },
+        { matricula: "28095", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28096", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ARREDONDO OSORIO MAYRA YURLEY", telefono: "3112037744" },
+        { matricula: "28121", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GRUPO EMPRESARIAL LA SEPTIMA S.A.S.", telefono: "3006721193" },
+        { matricula: "28165", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28166", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LAURA PAOLA CARRILLO DUARTE", telefono: "3102149096" },
+        { matricula: "28205", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28206", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ACEVEDO VELASCO GERSON ALEXIS", telefono: "3158611290" },
+        { matricula: "28209", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28210", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DURAN CASTAÑEDA JOSE ALEXANDER", telefono: "3202773615" },
+        { matricula: "28229", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "28277", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28278", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORENO YOLEIDA YOLIMAR", telefono: "3148722687" },
+        { matricula: "28341", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28342", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ACEVEDO DUARTE BLANCA LORENA", telefono: "3204415453" },
+        { matricula: "28352", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28353", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GAMBOA SIERRA YANETH MARYURY", telefono: "3114813021" },
+        { matricula: "28462", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28463", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LUZ DARY JAIMES MEJIA", telefono: "3178477835" },
+        { matricula: "28480", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28481", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RIOS SUAREZ INGRIT VIVIANA", telefono: "3105522897" },
+        { matricula: "28483", municipio: "PAMPLONITA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "28530", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28531", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "EDDY CONSUELO MONTES GELVEZ", telefono: "3118357448" },
+        { matricula: "28570", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28571", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MOGOLLON PALACIOS YEIMI JHOANNA", telefono: "3222012637" },
+        { matricula: "28619", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28620", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MONTOYA SILVA ELVY JOHANNA", telefono: "3142729871" },
+        { matricula: "28675", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28676", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANTOS CASTELLANOS CARLOS ORLANDO", telefono: "3227092327" },
+        { matricula: "28681", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28724", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28725", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GAUTA RODRIGUEZ YISLENI YURLAY YANETH", telefono: "3133480756" },
+        { matricula: "28748", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28749", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LUCIANO PRIETO SILVA", telefono: "3212380829" },
+        { matricula: "28751", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28752", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MERCEDES GELVES MANTILLA", telefono: "3214342644" },
+        { matricula: "28772", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28806", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28807", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LEYDI VALERIA BOTELLO ORTEGA", telefono: "3233223764" },
+        { matricula: "28823", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28824", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SAMUEL DAVID PEÑA VARGAS", telefono: "3134517667" },
+        { matricula: "28852", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "28853", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ANA GABRIELA CONTRERAS SIERRA", telefono: "3148058977" },
+        { matricula: "28893", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FABIAN RICARDO ARIAS MANTILLA", telefono: "3112557863" },
+        { matricula: "28983", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "INVERSIONES CL LEON SAS", telefono: "5684558" },
+        { matricula: "29004", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "29015", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29024", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BURGER HOUSE & CO S.A.S.", telefono: "3208031650" },
+        { matricula: "29045", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29046", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CASTAÑEDA FREDDY FRANCISCO", telefono: "3108649006" },
+        { matricula: "29095", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29096", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HERNANDO ROJAS CARVAJAL", telefono: "3118017254" },
+        { matricula: "29116", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29117", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CALDERON NIÑO RODRIGO", telefono: "3132704749" },
+        { matricula: "29167", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29190", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29191", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BOHORQUEZ LUIS FRANCISCO", telefono: "3208469072" },
+        { matricula: "29194", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29195", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MARIA CAMILA CRUZ MENDOZA", telefono: "3134597973" },
+        { matricula: "29231", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29232", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ORTIZ ANTOLINEZ JUAN EVANGELISTA", telefono: "3132318125" },
+        { matricula: "29298", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29299", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MIRIAM ROBLES CANEDO", telefono: "3203733867" },
+        { matricula: "29323", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VELANDIA MONTAÑEZ ERIKA JISETH", telefono: "3203119397" },
+        { matricula: "29372", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29373", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CAYCEDO MENDOZA RAFAEL", telefono: "3114763642" },
+        { matricula: "29412", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29413", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PAOLA HERCILIA MIRANDA CAMARGO", telefono: "3142688209" },
+        { matricula: "29419", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "29471", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29472", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GARCIA URIBE MARCO ANTONIO", telefono: "3115554592" },
+        { matricula: "29485", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29486", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DIANA MARIA SARMIENTO VILLAMIZAR", telefono: "3008814126" },
+        { matricula: "29488", municipio: "PAMPLONA", ciu: "Trilla de cafe", propietario: "", telefono: "" },
+        { matricula: "29489", municipio: "PAMPLONA", ciu: "Trilla de cafe", propietario: "ARAQUE SUAREZ MAYRA ALEJANDRA", telefono: "3002467005" },
+        { matricula: "29502", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29503", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JUAN CAMILO CAPACHO RAMON", telefono: "3185127101" },
+        { matricula: "29511", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29512", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RUIZ AFANADOR JOHAN ARLEY", telefono: "3146392825" },
+        { matricula: "29513", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29514", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MILTON HERNAN PARADA BOTIA", telefono: "3183346182" },
+        { matricula: "29523", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29524", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GOMEZ TORRES MARIA ALEJANDRA", telefono: "3118906957" },
+        { matricula: "29561", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "QUERUBIN SUESCUM MARIA FERNANDA", telefono: "3128378287" },
+        { matricula: "29608", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29609", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SUSANA QUINTERO QUINTERO", telefono: "3226790179" },
+        { matricula: "29644", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "29664", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "29759", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29760", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS CORDON HEBER MAURICIO", telefono: "3188064286" },
+        { matricula: "29772", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29773", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS CARDENAS ERIKA SUSANA", telefono: "3044718131" },
+        { matricula: "29789", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29790", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARADA PARADA CAMILO", telefono: "3175085823" },
+        { matricula: "29815", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29816", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VIVIANA PEÑA ANGARITA", telefono: "3124678153" },
+        { matricula: "29846", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29847", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VERA MOGOLLON MATILDE", telefono: "3142577560" },
+        { matricula: "29849", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARRA PEREZ CARMEN LUISA", telefono: "3202366586" },
+        { matricula: "29962", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29963", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BAUTISTA SARMIENTO HECTOR EDUARDO", telefono: "3213892383" },
+        { matricula: "29968", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "29969", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MARIA TILCIA MONTERREY VILLAMIZAR", telefono: "3138525987" },
+        { matricula: "29973", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30030", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30031", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MANTILLA LEIDY XIOMARA", telefono: "3160417934" },
+        { matricula: "30085", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30086", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ELIZABETH MORENO CONDE", telefono: "3148091584" },
+        { matricula: "30100", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR LIZCANO LUZ ARELIS", telefono: "3224253347" },
+        { matricula: "30106", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30107", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RIVERA PEÑA CRISTHIAN LEONARDO", telefono: "3143393328" },
+        { matricula: "30115", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30116", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CASA WAJIRA S.A.S.", telefono: "3007036846" },
+        { matricula: "30156", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30157", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JOSE JULIAN VELEZ OCAMPO", telefono: "3128950459" },
+        { matricula: "30158", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30164", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "COMERCIALIZADORA Y DISTRIBUIDORA B & C DEL NORTE S.A.S", telefono: "3103984309" },
+        { matricula: "30165", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30226", municipio: "LABATECA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "30228", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30229", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ANA MILENA PORTILLA SANDOVAL", telefono: "3208371648" },
+        { matricula: "30275", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30276", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CABALLERO GONZALEZ LIZETH YULITZA", telefono: "3223658069" },
+        { matricula: "30281", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30282", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JOEL ANGEL VERA HERRERA", telefono: "3126975688" },
+        { matricula: "30293", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30311", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "30329", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30330", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "EDDER ARMANDO MALDONADO RODRIGUEZ", telefono: "3144623304" },
+        { matricula: "30335", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30336", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RAMIREZ HERRERA NANCY COROMOTO", telefono: "3117671001" },
+        { matricula: "30459", municipio: "PAMPLONITA", ciu: "Trilla de cafe", propietario: "", telefono: "" },
+        { matricula: "30460", municipio: "PAMPLONITA", ciu: "Trilla de cafe", propietario: "ECHAVEZ CARREÑO GLADIS MARIA", telefono: "3123269969" },
+        { matricula: "30472", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30473", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROSMIRA JAIMES BASTO", telefono: "3114811880" },
+        { matricula: "30512", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30513", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TARAZONA JAIMES LIGIA INES", telefono: "3102195844" },
+        { matricula: "30536", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30537", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CACUA MORENO JHOAN CAMILO", telefono: "3157814957" },
+        { matricula: "30542", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CABALLERO ROJAS YENNY KATERINE", telefono: "3204173004" },
+        { matricula: "30543", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30544", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ANYERIN CRISTINA TARAZONA BAYONA", telefono: "3204404332" },
+        { matricula: "30587", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30588", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MERY RINCON FLOREZ", telefono: "3144922126" },
+        { matricula: "30640", municipio: "BOCHALEMA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "30641", municipio: "BOCHALEMA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "ESCALANTE URBINA CLAUDIA JESUSA", telefono: "3015199238" },
+        { matricula: "30642", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30643", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MIRYAM FLOREZ BARAJAS", telefono: "3124141110" },
+        { matricula: "30663", municipio: "PAMPLONITA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "30675", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30676", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORENO BARRIOS OTILIA", telefono: "3202280186" },
+        { matricula: "30691", municipio: "PAMPLONITA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "30761", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30762", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ANTOLINEZ RIVERA JATTIN GEHOVELL", telefono: "3188758741" },
+        { matricula: "3079", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30804", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30805", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JULIETH TATIANA GOMEZ FLOREZ", telefono: "3027136388" },
+        { matricula: "30823", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30832", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30833", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR VILLAMIZAR ENDER EDUARDO", telefono: "3134741640" },
+        { matricula: "30858", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30859", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30860", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SONIA MARIA JACOME RUBIO", telefono: "3012787169" },
+        { matricula: "30861", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30862", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CASTRO ORTIZ NICOLAS", telefono: "3167651522" },
+        { matricula: "30869", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30870", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GISELLE ANDREA SUAREZ AVENDAÑO", telefono: "3165368717" },
+        { matricula: "30888", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30889", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MERCADO LIDUEÑA MIGUEL ANTONIO", telefono: "3024463807" },
+        { matricula: "30916", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30917", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MENDEZ ACEVEDO DANIELA ALEXANDRA", telefono: "3015738625" },
+        { matricula: "30938", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30951", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30952", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RIAÑO FLOREZ SHAMIR ALEXANDER", telefono: "3108748856" },
+        { matricula: "30991", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "30992", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BRAYAN ALEXIS DURAN VASQUEZ", telefono: "3219213934" },
+        { matricula: "31009", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31010", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HERRERA HERNANDEZ GLORIA VANESSA", telefono: "3107613706" },
+        { matricula: "31053", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31054", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARADA GAFARO JENNY", telefono: "3134967004" },
+        { matricula: "31209", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31210", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MENDEZ MALDONADO ANA BELKYS", telefono: "3144939941" },
+        { matricula: "31217", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31218", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CASTRO BONILLA YORFAN STIDUAR", telefono: "3153628499" },
+        { matricula: "31234", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31235", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "COMERCIALIZADORA YUSREY SAS", telefono: "3185957159" },
+        { matricula: "31268", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31269", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JOHAN AGUSTIN NAVARRO REGGIO", telefono: "3203810281" },
+        { matricula: "31281", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31282", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JOSE RAUL PEÑALOZA DELGADO", telefono: "3143314476" },
+        { matricula: "31285", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31286", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MONTERREY VILLAMIZAR NINY JOHANA", telefono: "3229273749" },
+        { matricula: "31327", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31328", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MONTERREY VILLAMIZAR ALIX YOLANDA", telefono: "3144914004" },
+        { matricula: "31331", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31332", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LIZCANO VILLAMIZAR JOSE DE JESUS", telefono: "3214533212" },
+        { matricula: "31336", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31337", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MARIA ALEJANDRA ALVAREZ AVENDANO", telefono: "3205066481" },
+        { matricula: "31367", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31368", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANCHEZ ANTELIS MARIA DEL CARMEN", telefono: "3107598165" },
+        { matricula: "31395", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LURMO RESTAURANTES S.A.S", telefono: "3176467165" },
+        { matricula: "31433", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31434", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARLA JOHANNA JAIMES LINARES", telefono: "3209550457" },
+        { matricula: "31446", municipio: "BOCHALEMA", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "31447", municipio: "BOCHALEMA", ciu: "Cultivo de cafe", propietario: "OLEJUA BERMON JAVIER", telefono: "3508321929" },
+        { matricula: "31448", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31449", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DAVID FERNANDO JAIMES PORTILLA", telefono: "3124716010" },
+        { matricula: "31464", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31465", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RODRIGUEZ PEÑARANDA DAVIED JOSE", telefono: "3058137129" },
+        { matricula: "31474", municipio: "BOCHALEMA", ciu: "Trilla de cafe", propietario: "", telefono: "" },
+        { matricula: "31475", municipio: "BOCHALEMA", ciu: "Trilla de cafe", propietario: "CORREDOR TARAZONA BERNARDA", telefono: "3106948765" },
+        { matricula: "31481", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31485", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31583", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31584", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "REYES VILLAMIZAR NICOLT ANDREA", telefono: "3143473201" },
+        { matricula: "31588", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31589", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANCHEZ ROJAS DIEGO", telefono: "3106606108" },
+        { matricula: "31602", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "31639", municipio: "TOLEDO", ciu: "Comercio al por mayor de productos alimenticios", propietario: "COOPERATIVA AGROPECUARIO POR EL APOYO AL DESARROLLO Y PROGRESO DEL SARARE DEPARTAMENTO NORTE DE SANTANDER", telefono: "3136106414" },
+        { matricula: "31644", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31645", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROMERO ARIAS MARLYN", telefono: "3025747105" },
+        { matricula: "31695", municipio: "TOLEDO", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "31708", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31709", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEREZ ORTEGA LILIANA", telefono: "3219842310" },
+        { matricula: "31718", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31719", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MARLON LENNOX RODRIGUEZ PEÑALOZA", telefono: "3144100977" },
+        { matricula: "31721", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31722", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "FANNY JUDITH VERA BASTO", telefono: "3192647861" },
+        { matricula: "31731", municipio: "CUCUTILLA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31732", municipio: "CUCUTILLA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARADA SEPULVEDA ASTRID OSNELDA", telefono: "3228896061" },
+        { matricula: "31737", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31738", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RODRIGUEZ BASTIDAS ARGENIS JOSE", telefono: "3125552385" },
+        { matricula: "31743", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31744", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VERA CONDE JOSEFA", telefono: "3108998518" },
+        { matricula: "31756", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31757", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DELGADO VERA DELFINA", telefono: "3112629581" },
+        { matricula: "31767", municipio: "LABATECA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "31833", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "31838", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "31842", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31843", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SILVA PINTO DIEGO JAVIER", telefono: "3225855656" },
+        { matricula: "31851", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GRUPO EMPRESARIAL ANDALUZA S.A.S.", telefono: "3184554442" },
+        { matricula: "31852", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GRUPO EMPRESARIAL ANDALUZA S.A.S.", telefono: "3184554442" },
+        { matricula: "31858", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GRUPO EMPRESARIAL ANDALUZA S.A.S.", telefono: "3184554442" },
+        { matricula: "31875", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "31876", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS SANDOVAL JOSE LUIS", telefono: "3115290856" },
+        { matricula: "31990", municipio: "LABATECA", ciu: "Trilla de cafe", propietario: "", telefono: "" },
+        { matricula: "31991", municipio: "PAMPLONITA", ciu: "Trilla de cafe", propietario: "ROZO VILLAMIZAR RUBEN DARIO", telefono: "3187651654" },
+        { matricula: "32019", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "32050", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32051", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARRA VILLAMIZAR JOHN ALEXANDER", telefono: "3102511685" },
+        { matricula: "32058", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32059", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CAMARGO RINCON MARIA FERNANDA", telefono: "3164644155" },
+        { matricula: "32088", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32089", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES OCHOA JORGE NEFTALI", telefono: "3002050702" },
+        { matricula: "32103", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32104", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS GUARIN DAIMAR ANYIBEL", telefono: "3213861376" },
+        { matricula: "32119", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32120", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GALVIS MONCADA YUDI CAROLINA", telefono: "3125363110" },
+        { matricula: "32126", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32127", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PAEZ ORTEGA NANCY", telefono: "6075682571" },
+        { matricula: "32159", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BURGER HOUSE & CO S.A.S.", telefono: "3208031650" },
+        { matricula: "32181", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "NIÑO DIAZ JOSE FABIAN", telefono: "3183936949" },
+        { matricula: "32370", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORE. US. ORG. S.A.S.", telefono: "3105690350" },
+        { matricula: "32373", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32374", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES GUERRERO JOSE LUIS", telefono: "3105921806" },
+        { matricula: "32391", municipio: "PAMPLONITA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "32393", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DUEÑEZ PABON MARIA STELLA", telefono: "3212867212" },
+        { matricula: "32419", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "CAFE VILLA BONITA S.A.S.", telefono: "3105645138" },
+        { matricula: "32432", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32433", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GAMBOA LEAL YISLEE ZULMEIRA", telefono: "3186649122" },
+        { matricula: "32436", municipio: "PAMPLONITA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "32447", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32448", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR SOLANO DEYSI MILENA", telefono: "3203671215" },
+        { matricula: "32487", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32488", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DUQUE MONTES HENNY JOHANA", telefono: "3025744419" },
+        { matricula: "32490", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32491", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "COMERCIALIZADORA BENFRUIT S.A.S", telefono: "3122726940" },
+        { matricula: "32506", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32507", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ALDANA PEÑARANDA JANNY GITZEL", telefono: "3102509046" },
+        { matricula: "32523", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32524", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BURGOS BUITRAGO PABLO ESTIVENSON", telefono: "3176731281" },
+        { matricula: "32540", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32541", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LIZCANO CONTRERAS CARMEN JOSEFINA", telefono: "3208889834" },
+        { matricula: "32548", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32549", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CAPACHO PEREZ DORIS STELLA", telefono: "3153992504" },
+        { matricula: "32553", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32554", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LEAL BECERRA BLANCA FLOR", telefono: "3222687986" },
+        { matricula: "32570", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32571", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BORGES RONDON YOEL DE JESUS", telefono: "3227648358" },
+        { matricula: "32585", municipio: "PAMPLONA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "32586", municipio: "PAMPLONA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "SERRANO VEGA MARTHA CECILIA", telefono: "3203083295" },
+        { matricula: "32601", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32602", municipio: "LABATECA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "QUINTERO NOVOA JOHN EDISSON", telefono: "3012993782" },
+        { matricula: "32623", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32624", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROJAS ROJAS MILENA ROCIO", telefono: "3166962965" },
+        { matricula: "32625", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32626", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HENAO CASTAÑEDA CARLOS JULIO", telefono: "3138858853" },
+        { matricula: "32637", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32638", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVES GELVES INES", telefono: "3224342990" },
+        { matricula: "32652", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32653", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVES GELVES ALCIRA", telefono: "3138084661" },
+        { matricula: "32706", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32707", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MARTINEZ SOLANO JOSE MARIA", telefono: "3025437066" },
+        { matricula: "32710", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32711", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MALDONADO VILLAMIZAR JHON JAIRO", telefono: "3133680011" },
+        { matricula: "32721", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES GUZMAN YURI ANDREA", telefono: "3144100977" },
+        { matricula: "32728", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32729", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR JAIMES PABLO EMILIO", telefono: "3152129389" },
+        { matricula: "32815", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32816", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROJAS RENGIFO FABIAN", telefono: "3015772908" },
+        { matricula: "32828", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32829", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ALVAREZ LOZADA VANESSA WILLIAM", telefono: "3164110945" },
+        { matricula: "32864", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32865", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORALES MARQUEZ JESUS MIGUEL", telefono: "3026406633" },
+        { matricula: "32870", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32872", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32873", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANTOS GONZALEZ NINFA", telefono: "3187989506" },
+        { matricula: "32905", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32906", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "QUIROGA ORTEGA JESSICA CAROLINA", telefono: "3046843077" },
+        { matricula: "32932", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "32933", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HENAO MARTHA LILIANA", telefono: "3132662566" },
+        { matricula: "33003", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORE. US. ORG. S.A.S.", telefono: "3105690350" },
+        { matricula: "33027", municipio: "PAMPLONITA", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "33045", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33046", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "COTE URIBE GINA MARCELA", telefono: "3105892531" },
+        { matricula: "33054", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33055", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TARAZONA CALDERON HERMES", telefono: "3133444134" },
+        { matricula: "33121", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33122", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LAGUADO SEPULVEDA BLADIMYR", telefono: "3108000484" },
+        { matricula: "33133", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33134", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DARLY ESTEFANNY PEREZ LOPEZ", telefono: "3045840728" },
+        { matricula: "33135", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33136", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ORDUZ VERA FLORELIA", telefono: "3124340287" },
+        { matricula: "33156", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33163", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33164", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES BASTO JUAN JOSE", telefono: "3108291073" },
+        { matricula: "33191", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORE. US. ORG. S.A.S.", telefono: "3105690350" },
+        { matricula: "33195", municipio: "PAMPLONITA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "33196", municipio: "PAMPLONITA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "CAFE FULGOR DEL SOL S.A.S", telefono: "3212149278" },
+        { matricula: "33214", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33215", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CALDAS SALAZAR JHONNATAN ALBERTO", telefono: "3186924985" },
+        { matricula: "33232", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33233", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "AFANADOR GARCIA CLAUDIA", telefono: "3212071670" },
+        { matricula: "33288", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33289", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RIVERA RODRIGUEZ MARLY JHOANA", telefono: "3218144593" },
+        { matricula: "33306", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33307", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BOHORQUEZ ROJAS MARLENE", telefono: "3185691054" },
+        { matricula: "33369", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33370", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BARON PASTO MARY ELIZABETH", telefono: "3125685408" },
+        { matricula: "33382", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33383", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CAPACHO DIAZ MILE ALEXANDRA", telefono: "3222562199" },
+        { matricula: "33392", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33393", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RUEDAS ALVAREZ DARIO ENRIQUE", telefono: "3164650986" },
+        { matricula: "33395", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33396", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES BERMUDEZ ROBERT ESTEFANO", telefono: "3118564477" },
+        { matricula: "33398", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33399", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANABRIA DUARTE GERSON JAVIER", telefono: "3118001843" },
+        { matricula: "33400", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33401", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ORTIZ CASELLES CARMEN ELISA", telefono: "3153519949" },
+        { matricula: "33446", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33447", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARDENAS RODOLFO", telefono: "3204568640" },
+        { matricula: "33464", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33465", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VILLAMIZAR POVEDA OLGA", telefono: "3203979252" },
+        { matricula: "33501", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "GRUPO EMPRESARIAL LA SEPTIMA S.A.S.", telefono: "3006721193" },
+        { matricula: "33572", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33573", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HIGUERA CONDE LUISA FERNANDA", telefono: "3104858363" },
+        { matricula: "33579", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33580", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CAMARGO ALEXANDRA MARIA", telefono: "3108620169" },
+        { matricula: "33629", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HURTADO ESCOBAR CARMEN CECILIA", telefono: "3174484220" },
+        { matricula: "33643", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33644", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "OSPINO CAMACHO LEONARDO JOSE", telefono: "3138883314" },
+        { matricula: "33677", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CORDERO ARTEAGA MARLON ALEXIS", telefono: "3168291655" },
+        { matricula: "33681", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33682", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SOLUCIONES INTEGRALES REIVAJ S.A.S.", telefono: "3174272386" },
+        { matricula: "33761", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33762", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVES GELVES JOSE CLODOMIRO", telefono: "3112840486" },
+        { matricula: "33783", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33784", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RAMON NUÑEZ DIANA CAROLINA", telefono: "3015066786" },
+        { matricula: "33815", municipio: "MUTISCUA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "33816", municipio: "MUTISCUA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "MALDONADO ROZO JORGE ALEXANDER", telefono: "3102245794" },
+        { matricula: "33839", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33840", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MOGOLLON MOGOLLON DORIS", telefono: "3229728580" },
+        { matricula: "33881", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33882", municipio: "CHITAGA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORA CONTRERAS YASMIRA", telefono: "3229313461" },
+        { matricula: "33937", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "33938", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MEDINA MONCADA YENNY SAMARA", telefono: "3135530545" },
+        { matricula: "34025", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34026", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "DIAZ ARENAS BELKY", telefono: "3103341855" },
+        { matricula: "34038", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34039", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ARCINIEGAS CAÑAS MALCONL JUSETH DARIO", telefono: "3175890780" },
+        { matricula: "34117", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34118", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "BERMUDEZ CALDERON JHOVANY ANTONIO", telefono: "3183816639" },
+        { matricula: "34129", municipio: "CUCUTILLA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34130", municipio: "CUCUTILLA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GELVEZ LIZCANO MIGUEL JOAQUIN", telefono: "3103145898" },
+        { matricula: "34140", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34141", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ACEVEDO CARRILLO MAYRA ALEXANDRA", telefono: "3102945558" },
+        { matricula: "34198", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34199", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RESTAURANTE Y PIZZERIA DELIPIZZA PAMPLONA S.A.S", telefono: "3217655697" },
+        { matricula: "34202", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34320", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34321", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARADA RISCANEVO FRANKLIN DUVAN", telefono: "3138193266" },
+        { matricula: "34378", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34383", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34488", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34489", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CONTRERAS SIERRA ESTEBAN JOSE", telefono: "3148058977" },
+        { matricula: "34511", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "34512", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GONZALEZ JOVES JAIME JOSE", telefono: "3132032350" },
+        { matricula: "34513", municipio: "PAMPLONA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "3472", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PEREZ TORRADO PATRICIA", telefono: "3124476779" },
+        { matricula: "3630", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "3789", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ALEXIS GELVEZ GALVIS", telefono: "3006016778" },
+        { matricula: "3858", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "LEAL CHACON GUILLERMO", telefono: "" },
+        { matricula: "3877", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "VERA CADENA JAVIER HERNAN", telefono: "6075684862" },
+        { matricula: "3896", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "LIZCANO MENDOZA IVAN ALEXANDER", telefono: "683197" },
+        { matricula: "3981", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "HERNANDEZ VILLAMIZAR OSCAR LIZANDRO", telefono: "3006721193" },
+        { matricula: "3991", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "LAGUADO CABEZA SANTIAGO", telefono: "3152904281" },
+        { matricula: "4117", municipio: "PAMPLONA", ciu: "Trilla de cafe", propietario: "CAFE ROZO S.A.S.", telefono: "3167403382" },
+        { matricula: "4465", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARRA VILLAMIZAR JOHN ALEXANDER", telefono: "3102511685" },
+        { matricula: "5161", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "5163", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "ROLON GOMEZ JESUS EMILIA", telefono: "3107642270" },
+        { matricula: "6197", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "6322", municipio: "TOLEDO", ciu: "Trilla de cafe", propietario: "", telefono: "" },
+        { matricula: "6388", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "6389", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "OSCAR ALBERTO ZAMBRANO SANDOVAL", telefono: "3153082949" },
+        { matricula: "6398", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "6706", municipio: "TOLEDO", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "6730", municipio: "CACOTA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "674", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "6806", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "6807", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARRILLO FLOREZ MARIA ISABEL", telefono: "3172818457" },
+        { matricula: "6891", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "7093", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CASTELLANOS SANCHEZ MARGARITA", telefono: "975684558" },
+        { matricula: "7449", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "7598", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "7599", municipio: "MUTISCUA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GRANADOS RIVERA JORGE ELIECER", telefono: "680017" },
+        { matricula: "7613", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "RANGEL CUERVO ALVARO ARTURO", telefono: "3162233638" },
+        { matricula: "7637", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "7887", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "7888", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MALDONADO BOHORQUEZ JUAN CARLOS", telefono: "5682293" },
+        { matricula: "8029", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8030", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MENDOZA DE AVENDANO ANA MARY", telefono: "975670239" },
+        { matricula: "8034", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "PASTEURIZADORA LA MEJOR S.A.", telefono: "5780034" },
+        { matricula: "8141", municipio: "CACOTA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8206", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8207", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "HURTADO ESCOBAR CARMEN CECILIA", telefono: "3174484220" },
+        { matricula: "8344", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8345", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CASTILLO DE ORTIZ EUGENIA MARIELA", telefono: "5680141" },
+        { matricula: "8356", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8357", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SANCHEZ BASTO ROMAN DARIO", telefono: "" },
+        { matricula: "8706", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8707", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GRUPO EMPRESARIAL 4M S.A.S.", telefono: "3229062574" },
+        { matricula: "8811", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8812", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MEDINA PARADA NUBIA ROSALBA", telefono: "5682205" },
+        { matricula: "8865", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8866", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "SUAREZ CARVAJAL ELIDA", telefono: "5685719" },
+        { matricula: "8890", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8891", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROJAS RINCON FRANK FERNEY", telefono: "3165627225" },
+        { matricula: "8939", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "8940", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TARAZONA DIAZ NUBIA", telefono: "5684269" },
+        { matricula: "8993", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MONRROY PARRA LEONOR", telefono: "5685740" },
+        { matricula: "9017", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "9044", municipio: "PAMPLONA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "GALAVIS SOTO TORCOROMA", telefono: "5683732" },
+        { matricula: "9064", municipio: "TOLEDO", ciu: "Comercio al por mayor de productos alimenticios", propietario: "PEÑA GUTIERREZ FABIO DAMIAN", telefono: "5670596" },
+        { matricula: "9088", municipio: "TOLEDO", ciu: "Expendio a la mesa de comidas preparadas", propietario: "MORA GELVEZ SARA EDILMA", telefono: "3134246255" },
+        { matricula: "9120", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "9121", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "TOURNEAUX JEAN DENIS MARIE FRANCOIS", telefono: "975863407" },
+        { matricula: "9187", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "9201", municipio: "TOLEDO", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "9244", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "9264", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "9265", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "CARRASQUILLA CARDENAS JAIME DE JESUS", telefono: "3146362502" },
+        { matricula: "9322", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "9323", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "PATIÑO MORENO JOSE RAFAEL", telefono: "5685285" },
+        { matricula: "9329", municipio: "LABATECA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "947", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "OLGA LEONOR MANTILLA DE ARIAS", telefono: "3203043691" },
+        { matricula: "9503", municipio: "PAMPLONITA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "9661", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "9662", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "GUTIERREZ GOMEZ JUAN PABLO", telefono: "5684549" },
+        { matricula: "9668", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "9741", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "JAIMES GONZALEZ JOSE CAMILO", telefono: "" },
+        { matricula: "9766", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "9767", municipio: "BOCHALEMA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "NAVARRO DE RIAÑO OMAIRA", telefono: "3219854791" },
+        { matricula: "9851", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "9852", municipio: "PAMPLONA", ciu: "Expendio a la mesa de comidas preparadas", propietario: "PARRA ARAQUE DAYANA CACHIRA", telefono: "3102525349" },
+        { matricula: "9889", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "", telefono: "" },
+        { matricula: "9890", municipio: "SILOS", ciu: "Expendio a la mesa de comidas preparadas", propietario: "ROZO GONZALEZ BLANCA NUVIA", telefono: "3115382674" },
+        { matricula: "9984", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "S0500157", municipio: "PAMPLONITA", ciu: "Trilla de cafe", propietario: "", telefono: "" },
+        { matricula: "S0500369", municipio: "LABATECA", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "S0500371", municipio: "TOLEDO", ciu: "Descafeinado tostion y molienda del cafe", propietario: "", telefono: "" },
+        { matricula: "S0500396", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "S0500401", municipio: "PAMPLONA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" },
+        { matricula: "S0500411", municipio: "BOCHALEMA", ciu: "Trilla de cafe", propietario: "", telefono: "" },
+        { matricula: "S0500562", municipio: "CHITAGA", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0500860", municipio: "TOLEDO", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0500922", municipio: "LABATECA", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0500973", municipio: "TOLEDO", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0500975", municipio: "TOLEDO", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0500977", municipio: "TOLEDO", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0500996", municipio: "LABATECA", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0501000", municipio: "LABATECA", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0501026", municipio: "TOLEDO", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0501031", municipio: "PAMPLONITA", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0501041", municipio: "TOLEDO", ciu: "Cultivo de cafe", propietario: "", telefono: "" },
+        { matricula: "S0501154", municipio: "PAMPLONITA", ciu: "Comercio al por mayor de productos alimenticios", propietario: "", telefono: "" }
+    ];
+
+    // Coordenadas de municipios
+    const municipiosCoords = {
+        "PAMPLONA": { lat: 7.3756, lon: -72.6481, nombre: "Pamplona" },
+        "SILOS": { lat: 7.2072, lon: -72.7578, nombre: "Silos" },
+        "TOLEDO": { lat: 7.3100, lon: -72.4833, nombre: "Toledo" },
+        "CHITAGA": { lat: 7.1342, lon: -72.6644, nombre: "Chitagá" },
+        "PAMPLONITA": { lat: 7.4667, lon: -72.6333, nombre: "Pamplonita" },
+        "MUTISCUA": { lat: 7.2997, lon: -72.7489, nombre: "Mutiscua" },
+        "LABATECA": { lat: 7.2992, lon: -72.5000, nombre: "Labateca" },
+        "BOCHALEMA": { lat: 7.6106, lon: -72.6500, nombre: "Bochalema" },
+        "CUCUTILLA": { lat: 7.5397, lon: -72.5722, nombre: "Cucutilla" },
+        "CACOTA": { lat: 7.2583, lon: -72.7667, nombre: "Cácota" }
+    };
+
+    // Inicializar mapa
+    const map = L.map('mapa').setView([7.3, -72.65], 9);
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CartoDB',
+        subdomains: 'abcd',
+        maxZoom: 19
+    }).addTo(map);
+
+    // Icono personalizado para los marcadores
+    const coffeeIcon = L.divIcon({
+        html: '<i class="fas fa-mug-hot" style="font-size: 24px; color: #c0392b; text-shadow: 1px 1px 2px white;"></i>',
+        iconSize: [30, 30],
+        className: 'coffee-marker',
+        popupAnchor: [0, -15]
+    });
+
+    // Agrupar empresas por municipio
+    const empresasPorMunicipio = {};
+    empresas.forEach(emp => {
+        if (!empresasPorMunicipio[emp.municipio]) {
+            empresasPorMunicipio[emp.municipio] = [];
+        }
+        empresasPorMunicipio[emp.municipio].push(emp);
+    });
+
+    // Función para mostrar resumen con cantidades y detalles al desplegar
+    function mostrarResumen(municipio) {
+        const empresasMun = empresasPorMunicipio[municipio] || [];
+        const total = empresasMun.length;
+        
+        // Agrupar por CIIU
+        const categorias = {};
+        empresasMun.forEach(emp => {
+            if (!categorias[emp.ciu]) {
+                categorias[emp.ciu] = { count: 0, empresas: [] };
+            }
+            categorias[emp.ciu].count++;
+            categorias[emp.ciu].empresas.push(emp);
+        });
+
+        let html = `
+            <div class="municipio-actual">
+                <h3><i class="fas fa-map-marker-alt"></i> ${municipio}</h3>
+                <div class="total-empresas"><i class="fas fa-building"></i> Total: ${total} empresas</div>
+            </div>
+        `;
+
+        for (const [categoria, data] of Object.entries(categorias)) {
+            let icono = '<i class="fas fa-store"></i>';
+            if (categoria.includes("Expendio")) icono = '<i class="fas fa-utensils"></i>';
+            else if (categoria.includes("Comercio")) icono = '<i class="fas fa-truck"></i>';
+            else if (categoria.includes("Cultivo")) icono = '<i class="fas fa-seedling"></i>';
+            else if (categoria.includes("Trilla")) icono = '<i class="fas fa-industry"></i>';
+            else if (categoria.includes("Descafeinado") || categoria.includes("tostion")) icono = '<i class="fas fa-fire"></i>';
+            else if (categoria.includes("Otros derivados")) icono = '<i class="fas fa-flask"></i>';
+            
+            // Generar lista de empresas para esta categoría
+            let empresasLista = '';
+            data.empresas.forEach(emp => {
+                empresasLista += `
+                    <div class="empresa-item">
+                        <span class="empresa-matricula"><i class="fas fa-hashtag"></i> ${emp.matricula}</span>
+                        ${emp.propietario ? `<div class="empresa-propietario"><i class="fas fa-user"></i> ${emp.propietario}</div>` : ''}
+                        ${emp.telefono ? `<span class="empresa-telefono"><i class="fas fa-phone"></i> ${emp.telefono}</span>` : ''}
+                    </div>
+                `;
+            });
+            
+            html += `
+                <div class="categoria">
+                    <div class="categoria-header" onclick="toggleLista(this)">
+                        <h4>${icono} ${categoria}</h4>
+                        <span class="categoria-count">${data.count}</span>
+                    </div>
+                    <div class="empresas-lista">
+                        ${empresasLista}
+                    </div>
+                </div>
+            `;
+        }
+
+        document.getElementById('contenidoMunicipio').innerHTML = html;
+    }
+
+    // Función para toggle de las listas desplegables
+    window.toggleLista = function(element) {
+        const lista = element.nextElementSibling;
+        lista.classList.toggle('abierto');
+    };
+
+    // Agregar marcadores al mapa
+    for (const [nombreMunicipio, coords] of Object.entries(municipiosCoords)) {
+        const marker = L.marker([coords.lat, coords.lon], { icon: coffeeIcon })
+            .bindPopup(`
+                <div style="text-align: center; font-family: sans-serif;">
+                    <strong style="color: #c0392b;">☕ ${coords.nombre}</strong><br>
+                    <span style="font-size: 12px;">${empresasPorMunicipio[nombreMunicipio]?.length || 0} empresas de café</span><br>
+                    <span style="font-size: 11px; color: #666;">Haz clic para ver detalles</span>
+                </div>
+            `)
+            .addTo(map);
+        
+        marker.on('click', () => {
+            mostrarResumen(nombreMunicipio);
+        });
+    }
+
+    // Mensaje inicial
+    document.getElementById('contenidoMunicipio').innerHTML = `
+        <p class="no-data">
+            <i class="fas fa-coffee" style="font-size: 48px; display: block; margin-bottom: 15px;"></i>
+            Haz clic en cualquier municipio del mapa para ver cuántas empresas de café hay por cada actividad CIIU.<br><br>
+            <small>📊 Haz clic en cada categoría para ver los detalles: matrícula, propietario y teléfono</small>
+        </p>
+    `;
+
+    setTimeout(() => map.invalidateSize(), 200);
+</script>
+</body>
+</html>
